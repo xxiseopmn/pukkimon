@@ -1,12 +1,15 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'pukkimon-offline:';
-const cacheName = cachePrefix + 'v4';
+const cacheName = cachePrefix + 'v5';
 const legacyCache = 'pukkimon-offline-v1';
 const indexUrl = new URL('index.html', scope).href;
 const assets = new Set([
   indexUrl,
   new URL('party.js', scope).href,
   new URL('type-chart.js', scope).href,
+  new URL('calc-engine.js', scope).href,
+  new URL('calc-names.js', scope).href,
+  new URL('battle.js', scope).href,
   new URL('manifest.webmanifest', scope).href,
   new URL('icon-192.png', scope).href,
   new URL('icon-512.png', scope).href,

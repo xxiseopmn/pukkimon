@@ -54,6 +54,7 @@ function initPartyBuilder(data, root) {
     lookup.moves.set(row['이름'], {
       type: row['타입'],
       pp: row['기술 사용 횟수'],
+      damaging: row['분류'] === '물리' || row['분류'] === '특수',
       champions: row['챔피언스 수록 정보'] === '커뮤니티 수록'
     });
   }
@@ -225,6 +226,7 @@ function initPartyBuilder(data, root) {
 
   function renderEditor() {
     renderSlots();
+    renderCoverage();
     const pokemon = currentPokemon();
     config.hidden = !pokemon;
     picker.hidden = Boolean(pokemon);
@@ -247,6 +249,61 @@ function initPartyBuilder(data, root) {
     renderItems();
     renderMoves();
     renderStats();
+  }
+
+  function renderCoverage() {
+    const koToType = new Map(Object.entries(TYPE_NAMES).map(([id,name])=>[name,id]));
+    const members = party().slots.flatMap((member,index)=>{
+      const species = lookup.forms.get(member.species)?.get(member.form) || lookup.species.get(member.species);
+      if (!species) return [];
+      const typedMoves = new Set(member.moves.flatMap(name=>{
+        const move = lookup.moves.get(name);
+        const id = koToType.get(move?.type);
+        return move?.damaging && id ? [id] : [];
+      }));
+      return [{
+        label:(index+1)+'번 '+species.name, typedMoves,
+        types:species.types.map(type=>koToType.get(type)).filter(Boolean)
+      }];
+    });
+    const content = el('partyCoverageContent');
+    el('partyCoverageCount').textContent = members.length+' / 6마리';
+    if (!members.length) {
+      content.textContent = '포켓몬을 추가하면 상성 분석이 표시됩니다.';
+      return;
+    }
+    const table = document.createElement('table');
+    table.className = 'coverage-table';
+    table.setAttribute('aria-label','파티 타입별 상성');
+    const heading = table.createTHead().insertRow();
+    for (const label of ['타입','약점','교대 후보','효과 좋은 기술 보유']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      heading.append(th);
+    }
+    const body = table.createTBody();
+    for (const type of TYPE_IDS) {
+      const weak = [];
+      const cover = [];
+      const strong = [];
+      for (const member of members) {
+        const multiplier = member.types.reduce((value,def)=>value*typeEffectiveness(type,def),1);
+        if (multiplier>1) weak.push(member.label+(multiplier===4?' (4배)':''));
+        if (multiplier<1) cover.push(member.label+(multiplier===0?' (무효)':''));
+        if ([...member.typedMoves].some(move=>typeEffectiveness(move,type)>1)) strong.push(member.label);
+      }
+      const row = body.insertRow();
+      if (weak.length && !cover.length) row.className = 'coverage-alert';
+      const rowHeading = document.createElement('th');
+      rowHeading.scope = 'row';
+      rowHeading.textContent = TYPE_NAMES[type];
+      row.append(rowHeading);
+      row.insertCell().textContent = weak.length ? weak.length+'마리 · '+weak.join(', ') : '—';
+      row.insertCell().textContent = cover.join(', ') || '—';
+      row.insertCell().textContent = strong.join(', ') || '—';
+    }
+    content.replaceChildren(table);
   }
 
   function renderItems() {
@@ -434,6 +491,7 @@ function initPartyBuilder(data, root) {
       slot().moves[index] = select.value;
       save();
       renderMoves();
+      renderCoverage();
     };
   });
 
