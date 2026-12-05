@@ -33,17 +33,9 @@
 .device-heading{flex:1}
 .device-heading .brand{color:#fff;font-size:12px;letter-spacing:0}
 .device-heading h1{margin:2px 0 0;font-size:clamp(21px,4vw,30px);line-height:1.2}
-.device-face{position:absolute;z-index:2;isolation:isolate;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,21px);left:50%;bottom:-20px;transform:translateX(-50%);width:clamp(83px,14vw,118px);height:56px}
-/* The lower cutout also covers the header's straight edge behind the arch. */
-.device-face::before,.device-face::after{content:"";position:absolute;z-index:-1;left:50%;width:min(50%,52px);transform:translateX(-50%)}
-.device-face::before{top:23%;height:64%;border-radius:50% 50% 20% 20% / 68% 68% 24% 24%;background:#211c26}
-.device-face::after{top:67%;bottom:-8px;border-radius:50% 50% 0 0 / 58% 58% 0 0;background:var(--device-paper)}
-.device-eye{position:relative;display:block;width:clamp(23px,3.1vw,31px);height:clamp(35px,5.2vw,46px);border:1px solid #322632;border-radius:52% 52% 48% 48%;background:linear-gradient(to bottom,#fffbf2 0 50%,#463847 50% calc(50% + 1px),#f2ece7 calc(50% + 1px));box-shadow:0 2px 3px #4d081c69}
-.device-eye:first-child{transform:rotate(-28deg)}
-.device-eye:last-child{transform:rotate(28deg)}
-.device-eye::after{content:"";position:absolute;inset:15% 23%;border:1px solid #1c3f67;border-radius:50%;background:linear-gradient(160deg,#367cb4,#2c5d91 78%)}
+.device-face{position:absolute;z-index:2;pointer-events:none;left:50%;bottom:-16px;transform:translateX(-50%);width:100px;height:54px}
 @media(max-width:520px){.device-heading{flex:0 1 calc(50% - 45px);margin-left:auto;text-align:right}.device-heading h1{font-size:clamp(14px,3.7vw,20px)}}
-@media(max-width:350px){.device-top{gap:10px}.device-face{width:78px}.device-menu-button{width:44px;height:44px}}
+@media(max-width:350px){.device-top{gap:10px}.device-menu-button{width:44px;height:44px}}
 #appMenu{position:fixed;inset:0 auto 0 0;margin:0;width:min(320px,88vw);max-width:100%;height:100dvh;max-height:none;border:0;border-right:4px solid var(--device-deep);padding:0;background:#fbfcff;color:var(--device-ink)}
 #appMenu::backdrop{background:#0d1727a8}
 .device-drawer-top{display:flex;align-items:center;justify-content:space-between;padding:max(18px,env(safe-area-inset-top,0px)) 20px 18px;background:var(--device-deep);color:white;font-size:20px}
@@ -205,7 +197,19 @@
 <div class="device-top">
 <button id="menuOpen" class="device-menu-button" type="button" aria-label="메뉴 열기" aria-controls="appMenu"><span></span><span></span><span></span></button>
 <div class="device-heading"><div class="brand">푸끼먼</div><h1 id="appHeading">포켓몬 도감</h1></div>
-<div class="device-face" aria-hidden="true"><span class="device-eye"></span><span class="device-eye"></span></div>
+<svg class="device-face" viewBox="0 0 100 54" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="device-eye-art" stroke-width="1.2">
+      <ellipse rx="12" ry="21" fill="#fffbf2" stroke="#322632"/>
+      <path d="M-11.5 0h23" stroke="#594957"/>
+      <ellipse rx="6.4" ry="14" fill="#367cb4" stroke="#1c3f67"/>
+    </g>
+  </defs>
+  <path fill="var(--device-paper)" d="M36 43 Q50 23 64 43 L64 54 H36Z"/>
+  <path fill="#211c26" d="M33 25 Q50 10 67 25 L64 43 Q50 23 36 43Z"/>
+  <use href="#device-eye-art" transform="translate(26 29) rotate(-27)"/>
+  <use href="#device-eye-art" transform="translate(74 29) rotate(27)"/>
+</svg>
 </div>
 </header>
 <dialog id="appMenu" aria-label="푸끼먼 메뉴">
