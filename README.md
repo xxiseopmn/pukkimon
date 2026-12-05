@@ -28,6 +28,10 @@
 - 도감에서 챔피언스 커뮤니티 수록으로 표시된 기술의 PP는 도감에 저장된 챔피언스 PP를 표시하고, 나머지 기술은 기존 PP를 표시한다. 습득 자료는 현행 랭크 참가 가능 여부를 보장하지 않는다.
 - 능력치 계산 기준은 [Stat point](https://bulbapedia.bulbagarden.net/wiki/Stat_point), PP 규칙은 [Pokémon Champions](https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_Champions)를 참고한다.
 
+## 타입 상성표
+
+왼쪽 메뉴 또는 도감의 **타입 상성표**에서 18타입의 공격·방어 배율을 확인한다. 받는 기술의 배율은 주 타입과 보조 타입에 대한 값을 곱한다. 기술 타입을 선택하면 효과가 좋거나 약하거나 무효인 방어 타입을 볼 수 있다. [6세대 이후 타입 상성표](https://bulbapedia.bulbagarden.net/wiki/Type/Type_chart)를 기준으로 한다.
+
 ## 구성 및 동작 원리
 
 이 저장소에는 웹 앱의 핵심 파일이 포함되어 있습니다.
@@ -37,6 +41,7 @@
 | `index.html` | 도감의 웹 페이지와 앱 콘텐츠 |
 | `manifest.webmanifest` | 앱 이름, 아이콘, 홈 화면 실행 형태 등의 설정 |
 | `party.js` | 파티 편집, 능력치 계산, 기기 내 저장 |
+| `type-chart.js` | 타입 상성표와 복합 타입 배율 |
 | `sw.js` | Service Worker: 주요 파일을 브라우저 캐시에 저장하고 오프라인 요청에 재사용 |
 | `icon-192.png`, `icon-512.png` | 홈 화면 및 앱 아이콘 |
 

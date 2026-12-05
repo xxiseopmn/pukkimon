@@ -78,6 +78,32 @@
 .party-stat-table td[data-champions-stat]{font-weight:750;color:#174969}
 @media(max-width:820px){.party-editor{grid-template-columns:minmax(0,1fr)}.party-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:500px){.party-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.party-summary>.party-action{grid-column:1/-1}.party-stat-table input{width:52px}.party-card .party-actions{width:100%}}
+.catalog-types-link{display:inline-flex;min-height:44px;align-items:center;padding:0 12px;border:1px solid #aac1d1;border-radius:9px;background:#f8fcff;color:#194e7c;font-weight:700;text-decoration:none}
+.type-intro{margin:0 0 14px}
+.type-summary{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.type-view h2{margin:0 0 12px;font-size:18px}
+.type-selects{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.type-selects label{flex:1 1 134px}
+.type-defense-name{font-size:14px;font-weight:700;margin:11px 0;color:#29445a}
+.type-group{display:grid;grid-template-columns:8.2em minmax(0,1fr);gap:8px;align-items:start;margin:8px 0;font-size:13px}
+.type-group>b{padding:5px 7px;border-radius:6px;white-space:nowrap}
+.type-chip-list{display:flex;gap:4px;flex-wrap:wrap}
+.type-chip,.type-empty{display:inline-flex;padding:4px 7px;border-radius:6px;background:#edf4fa;color:#244760}
+.type-empty{background:transparent;color:#627585}
+.type-matrix{margin-top:16px}
+.type-matrix-scroll{overflow:auto;max-height:65vh;border:1px solid var(--device-line);border-radius:9px}
+.type-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.type-table th,.type-table td{padding:8px 7px;min-width:47px;white-space:nowrap;border-right:1px solid #dbe5ec;border-bottom:1px solid #dbe5ec}
+.type-table th{background:#eaf3f8;color:#29445a}
+.type-table thead th{position:sticky;top:0;z-index:2}
+.type-table th:first-child{position:sticky;left:0;z-index:1}
+.type-table thead th:first-child{z-index:3}
+.type-table td{font-weight:650}
+.type-weak{background:#ffdce0;color:#852137}
+.type-resist{background:#d9f1e9;color:#155b48}
+.type-immune{background:#33455a;color:#fff}
+.type-neutral{background:#f8fbfd;color:#526878}
+@media(max-width:750px){.type-summary{grid-template-columns:minmax(0,1fr)}}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#27649a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="푸끼먼"><link rel="apple-touch-icon" href="./icon-192.png"></head><body><header class="device-header">
 <div class="device-top">
 <button id="menuOpen" class="device-menu-button" type="button" aria-label="메뉴 열기" aria-controls="appMenu"><span></span><span></span><span></span></button>
@@ -90,9 +116,10 @@
 <nav class="device-links" aria-label="화면 이동">
 <a href="#" id="menuDex">포켓몬 도감</a>
 <a href="#party" id="menuParty">파티 짜기</a>
+<a href="#types" id="menuTypes">타입 상성표</a>
 </nav>
 </dialog>
-<main class="wrap" id="pokedexView"><section id="dexCatalog"><div class="stats" id="tabs"></div><div class="bar"><div class="search"><input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="포켓몬 또는 기술 이름을 검색하세요" aria-label="자료집 검색"></div><span class="meta" id="counts"></span></div><div id="dexFilters" class="dex-filters" hidden>
+<main class="wrap" id="pokedexView"><section id="dexCatalog"><div class="stats" id="tabs"></div><div class="bar"><div class="search"><input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="포켓몬 또는 기술 이름을 검색하세요" aria-label="자료집 검색"></div><span class="meta" id="counts"></span><a class="catalog-types-link" href="#types">타입 상성표</a></div><div id="dexFilters" class="dex-filters" hidden>
 <label>세대<select id="generationFilter"></select></label>
 <label>타입<select id="typeFilter"></select></label>
 <button type="button" id="clearFilters">필터 초기화</button>
@@ -178,6 +205,41 @@
 </div>
 <p class="party-note">챔피언스 Lv.50 수치는 SP와 성격 보정을 적용하며 개체값은 31 고정입니다. 편집한 개체값은 참고용으로 저장됩니다.</p>
 <p class="party-note" id="partyNotice" role="status"></p>
+</div>
+</section>
+</main>
+<main class="wrap type-view" id="typeView" hidden>
+<p class="party-note type-intro">포켓몬 본가 18타입의 기본 배율입니다. 특성·도구·특수 규칙에 의한 변화는 별도로 적용됩니다.</p>
+<div class="type-summary">
+<section class="party-card" aria-labelledby="typeDefenseHeading">
+<h2 id="typeDefenseHeading">받는 기술</h2>
+<div class="type-selects">
+<label class="party-field">첫 번째 타입<select id="typePrimary"></select></label>
+<label class="party-field">두 번째 타입<select id="typeSecondary"></select></label>
+</div>
+<p class="type-defense-name" id="typeDefenseName" aria-live="polite"></p>
+<div class="type-group" data-defense-multiplier="4"><b class="type-weak">4× 약점</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-defense-multiplier="2"><b class="type-weak">2× 약점</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-defense-multiplier="1"><b class="type-neutral">1× 보통</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-defense-multiplier="0.5"><b class="type-resist">½× 반감</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-defense-multiplier="0.25"><b class="type-resist">¼× 반감</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-defense-multiplier="0"><b class="type-immune">0× 무효</b><div class="type-chip-list"></div></div>
+</section>
+<section class="party-card" aria-labelledby="typeAttackHeading">
+<h2 id="typeAttackHeading">공격하는 기술</h2>
+<div class="type-selects">
+<label class="party-field">기술 타입<select id="typeAttack"></select></label>
+</div>
+<div class="type-group" data-attack-multiplier="2"><b class="type-weak">2× 효과 좋음</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-attack-multiplier="0.5"><b class="type-resist">½× 효과 약함</b><div class="type-chip-list"></div></div>
+<div class="type-group" data-attack-multiplier="0"><b class="type-immune">0× 무효</b><div class="type-chip-list"></div></div>
+</section>
+</div>
+<section class="party-card type-matrix" aria-labelledby="typeMatrixHeading">
+<h2 id="typeMatrixHeading">18타입 상성표</h2>
+<p class="party-note">왼쪽 행은 기술의 타입, 위쪽 열은 공격을 받는 포켓몬의 타입입니다.</p>
+<div class="type-matrix-scroll" tabindex="0" role="region" aria-label="18타입 상성표 스크롤 영역">
+<table id="typeTable" class="type-table" aria-labelledby="typeMatrixHeading"><thead><tr><th scope="col">공격 ↓ 방어 →</th></tr></thead><tbody></tbody></table>
 </div>
 </section>
 </main>
@@ -572,6 +634,7 @@ changeCategory('전국도감');
 syncPokemonDetail();
 </script>
 <script src="./party.js" defer></script>
+<script src="./type-chart.js" defer></script>
 <script>
 const appMenu = document.getElementById('appMenu');
 const dexView = document.getElementById('pokedexView');
@@ -580,23 +643,40 @@ const appHeading = document.getElementById('appHeading');
 const menuOpen = document.getElementById('menuOpen');
 const menuDex = document.getElementById('menuDex');
 const menuParty = document.getElementById('menuParty');
+const menuTypes = document.getElementById('menuTypes');
+const typeView = document.getElementById('typeView');
 let lastDexHash = '';
 let partyInitialized = false;
+let typesInitialized = false;
+const auxiliaryViews = new Map([
+  ['#party', {section:partyView, menu:menuParty, title:'파티 짜기', init:() => {
+    if (partyInitialized || typeof initPartyBuilder !== 'function') return;
+    initPartyBuilder(DATA, partyView);
+    partyInitialized = true;
+  }}],
+  ['#types', {section:typeView, menu:menuTypes, title:'타입 상성표', init:() => {
+    if (typesInitialized || typeof initTypeChart !== 'function') return;
+    initTypeChart(typeView);
+    typesInitialized = true;
+  }}]
+]);
 
 function syncAppSection() {
-  const isParty = location.hash === '#party';
-  dexView.hidden = isParty;
-  partyView.hidden = !isParty;
-  appHeading.textContent = isParty ? '파티 짜기' : '포켓몬 도감';
-  (isParty ? menuParty : menuDex).setAttribute('aria-current', 'page');
-  (isParty ? menuDex : menuParty).removeAttribute('aria-current');
-  if (isParty) {
-    document.title = '파티 짜기 — 푸끼먼';
-    if (!partyInitialized && typeof initPartyBuilder === 'function') {
-      initPartyBuilder(DATA, partyView);
-      partyInitialized = true;
-    }
+  const route = auxiliaryViews.get(location.hash);
+  dexView.hidden = Boolean(route);
+  if (!route) menuDex.setAttribute('aria-current', 'page');
+  else menuDex.removeAttribute('aria-current');
+  for (const view of auxiliaryViews.values()) {
+    view.section.hidden = view !== route;
+    if (view === route) view.menu.setAttribute('aria-current', 'page');
+    else view.menu.removeAttribute('aria-current');
+  }
+  appHeading.textContent = route?.title || '포켓몬 도감';
+  if (route) {
+    document.title = route.title + ' — 푸끼먼';
+    route.init();
   } else {
+    lastDexHash = location.hash;
     syncPokemonDetail();
     document.title = detailNumber ? detailHeading.textContent + ' — 푸끼먼' : '푸끼먼 — 한국어 도감';
   }
@@ -607,23 +687,28 @@ document.getElementById('menuClose').onclick = () => appMenu.close();
 appMenu.addEventListener('click', event => {
   if (event.target === appMenu) appMenu.close();
 });
-menuParty.addEventListener('click', event => {
+
+function openSection(event, hash) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   appMenu.close();
-  if (location.hash === '#party') return;
-  lastDexHash = location.hash;
-  history.pushState(null, '', '#party');
+  if (location.hash === hash) return;
+  if (!auxiliaryViews.has(location.hash)) lastDexHash = location.hash;
+  history.pushState(null, '', location.pathname + location.search + hash);
   syncAppSection();
   window.scrollTo(0,0);
-});
+}
+
+menuParty.addEventListener('click', event => openSection(event, '#party'));
+menuTypes.addEventListener('click', event => openSection(event, '#types'));
+document.querySelector('.catalog-types-link').addEventListener('click', event => openSection(event, '#types'));
 menuDex.addEventListener('click', event => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  appMenu.close();
-  if (location.hash !== '#party') return;
-  history.pushState(null, '', location.pathname + location.search + lastDexHash);
-  syncAppSection();
+  if (!auxiliaryViews.has(location.hash)) {
+    event.preventDefault();
+    appMenu.close();
+    return;
+  }
+  openSection(event, lastDexHash);
 });
 window.addEventListener('popstate', syncAppSection);
 window.addEventListener('hashchange', syncAppSection);
