@@ -296,7 +296,7 @@ function initPartyBuilder(data, root) {
     numberTable.querySelectorAll('[data-sp]').forEach((input,index) => {
       const maximum = Math.min(maxStatPoints, totalStatPoints - allocated + member.sp[index]);
       input.max = String(maximum);
-      input.value = member.sp[index];
+      if (input.value !== String(member.sp[index])) input.value = member.sp[index];
     });
     numberTable.querySelectorAll('[data-champions-stat]').forEach((cell,index) => {
       const base = pokemon.base[index];
@@ -316,7 +316,13 @@ function initPartyBuilder(data, root) {
     input.value = value;
     input.dataset[kind] = String(index);
     input.setAttribute('aria-label', statNames[index] + (kind === 'sp' ? ' SP' : ' 개체값'));
+    input.addEventListener('input', () => {
+      if (input.value !== '') onChange();
+    });
     input.addEventListener('change', onChange);
+    input.addEventListener('blur', () => {
+      if (input.value === '') onChange();
+    });
     return input;
   }
 
@@ -345,7 +351,7 @@ function initPartyBuilder(data, root) {
       const iv = document.createElement('td');
       const ivInput = makeStatInput('iv', index, member.iv[index], 31, () => {
         member.iv[index] = integerBetween(ivInput.value, 0, 31, 31);
-        ivInput.value = member.iv[index];
+        if (ivInput.value !== String(member.iv[index])) ivInput.value = member.iv[index];
         save();
       });
       iv.append(ivInput);
