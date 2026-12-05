@@ -444,6 +444,19 @@ function initPartyBuilder(data, root) {
     renderEditor();
     el('partyName').focus();
   };
+  el('partyDelete').onclick = () => {
+    const name = party().name || '이름 없는 파티';
+    if (!confirm('“' + name + '” 파티를 삭제할까요?')) return;
+    state.parties.splice(state.active,1);
+    if (!state.parties.length) state.parties.push(newParty('파티 1'));
+    state.active = Math.min(state.active,state.parties.length-1);
+    activeSlot = 0;
+    el('partyPokemonSearch').value = '';
+    save();
+    renderParties();
+    renderEditor();
+    el('partyList').focus();
+  };
   el('partyPokemonSearch').addEventListener('input', renderPokemonResults);
   el('partyChangePokemon').onclick = () => {
     el('partyPokemonSearch').value = '';
