@@ -35,8 +35,8 @@
 .device-heading h1{margin:2px 0 0;font-size:clamp(21px,4vw,30px);line-height:1.2}
 .device-face{position:absolute;z-index:2;isolation:isolate;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,21px);left:50%;bottom:-20px;transform:translateX(-50%);width:clamp(83px,14vw,118px);height:56px}
 /* The lower cutout also covers the header's straight edge behind the arch. */
-.device-face::before,.device-face::after{content:"";position:absolute;z-index:-1;left:50%;width:76%;transform:translateX(-50%)}
-.device-face::before{top:22%;height:68%;border-radius:50% 50% 12% 12% / 70% 70% 14% 14%;background:#211c26}
+.device-face::before,.device-face::after{content:"";position:absolute;z-index:-1;left:50%;width:min(50%,52px);transform:translateX(-50%)}
+.device-face::before{top:23%;height:64%;border-radius:50% 50% 20% 20% / 68% 68% 24% 24%;background:#211c26}
 .device-face::after{top:67%;bottom:-8px;border-radius:50% 50% 0 0 / 58% 58% 0 0;background:var(--device-paper)}
 .device-eye{position:relative;display:block;width:clamp(23px,3.1vw,31px);height:clamp(35px,5.2vw,46px);border:1px solid #322632;border-radius:52% 52% 48% 48%;background:linear-gradient(to bottom,#fffbf2 0 50%,#463847 50% calc(50% + 1px),#f2ece7 calc(50% + 1px));box-shadow:0 2px 3px #4d081c69}
 .device-eye:first-child{transform:rotate(-28deg)}
@@ -180,6 +180,27 @@
 .pokemon-neighbors a{font-size:13px}.pokemon-neighbors a[aria-disabled=true]{opacity:.45;pointer-events:none}
 .tool-refresh{display:flex;justify-content:flex-end;margin-bottom:10px}
 @media(max-width:580px){.pokemon-nav{grid-template-columns:1fr}.pokemon-neighbors{grid-row:2}}
+.main-table td.dex-phone-types{display:none}
+@media(max-width:600px){
+ #dexCatalog .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dexCatalog:has(.main-table[data-category="전국도감"]) .panel{border:0;background:transparent;border-radius:0}
+ #dexCatalog:has(.main-table[data-category="전국도감"]) .scroll{max-height:none;overflow:visible}
+ .main-table[data-category="전국도감"],.main-table[data-category="전국도감"] tbody{display:block}
+ .main-table[data-category="전국도감"] thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .main-table[data-category="전국도감"] tbody{display:grid;gap:8px}
+ .main-table[data-category="전국도감"] tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"id name generation" "types types total";gap:7px 10px;align-items:center;padding:10px 12px;border:1px solid #dbe2e9;border-radius:12px;background:#fff}
+ .main-table[data-category="전국도감"] tr:hover td{background:transparent}
+ .main-table[data-category="전국도감"] td{display:none;min-width:0;padding:0;border:0}
+ .main-table[data-category="전국도감"] td[data-label="도감번호"]{display:block;grid-area:id;color:#576578;text-decoration:none;font-variant-numeric:tabular-nums}
+ .main-table[data-category="전국도감"] td[data-label="도감번호"]::before{content:"No. "}
+ .main-table[data-category="전국도감"] td[data-label="이름"]{display:block;grid-area:name;font-size:16px;overflow-wrap:anywhere}
+ .main-table[data-category="전국도감"] td[data-label="이름"] a{display:inline-flex;align-items:center;min-height:32px}
+ .main-table[data-category="전국도감"] td[data-label="세대"]{display:block;grid-area:generation;color:#576578;text-align:right}
+ .main-table[data-category="전국도감"] td[data-label="타입"]{display:flex;flex-wrap:wrap;gap:5px;grid-area:types}
+ .main-table[data-category="전국도감"] td[data-label="타입"] span{padding:2px 7px;border-radius:7px;background:#e5f1fa;color:#174969;font-weight:650}
+ .main-table[data-category="전국도감"] td[data-label="종족값합계"]{display:block;grid-area:total;text-align:right;font-weight:650}
+ .main-table[data-category="전국도감"] td[data-label="종족값합계"]::before{content:"종족값 합계 ";font-weight:400;color:#576578}
+}
 </style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#27649a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="푸끼먼"><link rel="apple-touch-icon" href="./icon-192.png"></head><body><header class="device-header">
 <div class="device-top">
 <button id="menuOpen" class="device-menu-button" type="button" aria-label="메뉴 열기" aria-controls="appMenu"><span></span><span></span><span></span></button>
@@ -1070,6 +1091,17 @@ function show() {
       }
       element.append(cell);
     });
+    if (category === '전국도감') {
+      const types = document.createElement('td');
+      types.dataset.label = '타입';
+      types.className = 'dex-phone-types';
+      for (const type of ['타입1','타입2'].map(label => row[labels.indexOf(label)]).filter(Boolean)) {
+        const pill = document.createElement('span');
+        pill.textContent = type;
+        types.append(pill);
+      }
+      element.append(types);
+    }
     if (nameLink) {
       element.classList.add('clickable');
       element.addEventListener('click', event => {
