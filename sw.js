@@ -1,10 +1,11 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'pukkimon-offline:';
-const cacheName = cachePrefix + 'v2';
+const cacheName = cachePrefix + 'v3';
 const legacyCache = 'pukkimon-offline-v1';
 const indexUrl = new URL('index.html', scope).href;
 const assets = new Set([
   indexUrl,
+  new URL('party.js', scope).href,
   new URL('manifest.webmanifest', scope).href,
   new URL('icon-192.png', scope).href,
   new URL('icon-512.png', scope).href,
@@ -38,7 +39,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(cacheName);
     const key = isAppPage ? indexUrl : url.href;
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, {cache:'no-cache'});
       if (!response.ok) return (await cache.match(key)) || response;
       try {
         await cache.put(key, response.clone());
