@@ -119,7 +119,7 @@ function initBattleCalculator(data, root) {
   }
   for (const row of readTable('전국도감')) {
     const species = speciesData(row,false);
-    if (species?.types.length) dex.set(species.number,{base:species,forms:new Map(),moves:new Set()});
+    if (species?.types.length) dex.set(species.number,{base:species,forms:new Map()});
   }
   for (const row of readTable('폼')) {
     const form = speciesData(row,true);
@@ -127,14 +127,6 @@ function initBattleCalculator(data, root) {
   }
   const itemRows = readTable('도구').map(row => row['이름']).sort((a,b) => a.localeCompare(b,'ko'));
   const moveRows = new Map(readTable('기술').map(row => [row['이름'],row]));
-  const {열: learnCols, 행: learnRows} = data['습득 기술'];
-  const idColumn = learnCols.indexOf('도감번호');
-  const kindColumn = learnCols.indexOf('폼');
-  const moveColumn = learnCols.indexOf('기술');
-  for (const row of learnRows) {
-    if (row[kindColumn] === '기본 모습 참고') dex.get(String(Number(row[idColumn])))?.moves.add(row[moveColumn]);
-  }
-
   function make(tag, attributes = {}, text) {
     const node = document.createElement(tag);
     for (const [key,value] of Object.entries(attributes)) node.setAttribute(key,value);
@@ -387,7 +379,7 @@ function initBattleCalculator(data, root) {
           item:aliases.items[item.value], itemLabel:item.value,
           nature:CALC_NATURES[nature.value] || 'Serious',
           health:numberFrom(health,100), priority:numberFrom(priority,0),
-          tailwind:tailwind.input.checked, moves:dex.get(currentId).moves, selectedMoves,
+          tailwind:tailwind.input.checked, moves:getPokemonLearnset(currentId, forme.value)?.keys(), selectedMoves,
           sp:Object.fromEntries(CALC_STAT_IDS.map(id=>[id,choices[id][0]])),
           boosts:Object.fromEntries(CALC_STAT_IDS.map(id=>[id,choices[id][1]]))
         };
@@ -422,16 +414,23 @@ function initBattleCalculator(data, root) {
         target:manual.spread ? 'allAdjacentFoes' : 'normal'
       }});
     }
-    const {en,current,old} = lookupMove(name);
-    if (en && (current || old)) {
-      return new engine.Move(gen,en,{
-        isCrit:critical, ability:attacker.ability, item:attacker.item,
-        hits:selectedHits || undefined,overrides:!current ? old : undefined
-      });
-    }
     const row = moveRows.get(name);
     const type = koTypeToEngine[row?.['타입']];
     const category = {물리:'Physical',특수:'Special',변화:'Status'}[row?.['분류']];
+    const {en,current,old} = lookupMove(name);
+    if (en && (current || old)) {
+      const overrides = current ? {} : {...old};
+      if (row?.['챔피언스 수록 정보'] === '챔피언스 자료') {
+        overrides.type = type;
+        overrides.category = category;
+        const power = data['챔피언스 위력 변경']?.[name];
+        if (power) overrides.basePower = power;
+      }
+      return new engine.Move(gen,en,{
+        isCrit:critical, ability:attacker.ability, item:attacker.item,
+        hits:selectedHits || undefined, overrides
+      });
+    }
     const power = Number(row?.['위력']);
     if (!type || !category || (!power && category !== 'Status')) return null;
     return new engine.Move(gen,'Custom Move',{isCrit:critical,overrides:{
@@ -444,7 +443,7 @@ function initBattleCalculator(data, root) {
     const values = [...(side?.moves || [])].sort((a,b) => a.localeCompare(b,'ko'));
     const preferred = (side?.selectedMoves || []).filter(name => values.includes(name));
     const ordered = [...new Set([...preferred,...values])];
-    const signature = (side?.species.number || '-')+':'+preferred.join('|');
+    const signature = JSON.stringify([side?.species.number, side?.form, preferred]);
     if (select.dataset.signature !== signature) {
       select.dataset.signature = signature;
       const options = repeat ? [['','첫 번째 기술 반복']] : [['','기술을 선택하세요'],['@custom','직접 입력']];

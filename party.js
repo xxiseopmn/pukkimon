@@ -20,8 +20,7 @@ function initPartyBuilder(data, root) {
     forms: new Map(),
     abilities: new Map(),
     items: new Map(),
-    moves: new Map(),
-    learnsets: new Map()
+    moves: new Map()
   };
 
   function records(category) {
@@ -55,20 +54,9 @@ function initPartyBuilder(data, root) {
       type: row['타입'],
       pp: row['기술 사용 횟수'],
       damaging: row['분류'] === '물리' || row['분류'] === '특수',
-      champions: row['챔피언스 수록 정보'] === '커뮤니티 수록'
+      champions: row['챔피언스 수록 정보'] === '챔피언스 자료'
     });
   }
-  const {열: learnColumns, 행: learnRows} = data['습득 기술'];
-  const idColumn = learnColumns.indexOf('도감번호');
-  const nameColumn = learnColumns.indexOf('기술');
-  const formColumn = learnColumns.indexOf('폼');
-  for (const row of learnRows) {
-    if (row[formColumn] !== '기본 모습 참고') continue;
-    const id = String(Number(row[idColumn]));
-    if (!lookup.learnsets.has(id)) lookup.learnsets.set(id, new Set());
-    lookup.learnsets.get(id).add(row[nameColumn]);
-  }
-
   const compareNames = (a, b) => a.localeCompare(b, 'ko');
   const speciesList = [...lookup.species.values()];
   const itemNames = [...lookup.items.keys()].sort(compareNames);
@@ -99,7 +87,6 @@ function initPartyBuilder(data, root) {
     slot.ability = pokemon.abilities.includes(raw.ability) ? raw.ability : '';
     slot.item = lookup.items.has(raw.item) ? raw.item : '';
     slot.nature = natureMap.has(raw.nature) ? raw.nature : '성실';
-    const learnset = lookup.learnsets.get(slot.species);
     const used = new Set();
     let remaining = totalStatPoints;
     slot.sp = slot.sp.map((_, index) => {
@@ -110,7 +97,7 @@ function initPartyBuilder(data, root) {
     slot.iv = slot.iv.map((_, index) => integerBetween(raw.iv?.[index], 0, 31, 31));
     slot.moves = slot.moves.map((_, index) => {
       const move = raw.moves?.[index];
-      if (!learnset?.has(move) || used.has(move)) return '';
+      if (!lookup.moves.has(move) || used.has(move)) return '';
       used.add(move);
       return move;
     });
@@ -256,7 +243,9 @@ function initPartyBuilder(data, root) {
     const members = party().slots.flatMap((member,index)=>{
       const species = lookup.forms.get(member.species)?.get(member.form) || lookup.species.get(member.species);
       if (!species) return [];
+      const learnset = getPokemonLearnset(member.species, member.form);
       const typedMoves = new Set(member.moves.flatMap(name=>{
+        if (!learnset?.has(name)) return [];
         const move = lookup.moves.get(name);
         const id = koToType.get(move?.type);
         return move?.damaging && id ? [id] : [];
@@ -314,24 +303,26 @@ function initPartyBuilder(data, root) {
   }
 
   function renderMoves() {
-    const learnset = lookup.learnsets.get(slot().species);
-    const moves = [...(learnset || [])].sort((a,b) =>
+    const learnset = getPokemonLearnset(slot().species, slot().form);
+    const moves = [...(learnset?.keys() || [])].sort((a,b) =>
       Number(Boolean(lookup.moves.get(b)?.champions)) - Number(Boolean(lookup.moves.get(a)?.champions)) || compareNames(a,b));
     const groups = [...el('partyMoveList').querySelectorAll('select')];
-    el('partyMoveHint').textContent = !moves.length ? '기본 모습 습득 기술 데이터가 없습니다.' :
-      slot().form ? '폼별 습득 기술이 구분되지 않아 기본 모습 기술을 참고용으로 표시합니다.' :
-        '도감에 저장된 기본 모습 습득 기술만 표시합니다.';
+    const source = learnset?.values().next().value;
+    el('partyMoveHint').textContent = source || '습득 기술 데이터가 없습니다.';
     for (const [index,select] of groups.entries()) {
-      select.disabled = !moves.length;
       const label = el('partyMovePP' + index);
       const selected = slot().moves[index];
+      const unavailable = selected && !learnset?.has(selected);
+      select.disabled = !moves.length && !selected;
       const otherMoves = new Set(slot().moves.filter((_, position) => position !== index));
-      setOptions(select, [option('', '기술 선택'), ...moves.map(name => {
+      setOptions(select, [option('', '기술 선택'),
+        ...(unavailable ? [option(selected, selected + ' · 현재 목록에 없음')] : []),
+        ...moves.map(name => {
         const move = lookup.moves.get(name);
         return option(name, name + (move?.pp ? ' · PP ' + move.pp : ''), otherMoves.has(name));
       })], selected);
       const move = lookup.moves.get(selected);
-      label.textContent = !move ? '' :
+      label.textContent = unavailable ? '이전에 저장한 기술입니다. 현재 습득 목록에서 다시 선택할 수 있습니다.' : !move ? '' :
         (move.type ? move.type + ' · ' : '') +
         (move.pp ? 'PP ' + move.pp : 'PP 미기재') +
         (move.champions ? ' · 챔피언스 자료' : ' · 기존 PP');
