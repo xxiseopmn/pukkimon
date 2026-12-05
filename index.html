@@ -34,10 +34,8 @@
 .device-heading .brand{color:#fff;font-size:12px;letter-spacing:0}
 .device-heading h1{margin:2px 0 0;font-size:clamp(21px,4vw,30px);line-height:1.2}
 .device-face{position:absolute;z-index:2;isolation:isolate;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,21px);left:50%;bottom:-20px;transform:translateX(-50%);width:clamp(83px,14vw,118px);height:56px}
-.device-face::before{content:"";position:absolute;z-index:-1;left:50%;top:45%;width:57%;height:61%;transform:translate(-50%,-50%) rotate(-6deg);border:1px solid #15141c;border-radius:59% 59% 40% 40%;background:#211c26;box-shadow:0 2px 3px #4d081c70}
+.device-face::before{content:"";position:absolute;z-index:-1;left:50%;top:45%;width:57%;height:61%;transform:translate(-50%,-50%);border:1px solid #15141c;border-radius:59% 59% 40% 40%;background:#211c26;box-shadow:0 2px 3px #4d081c70}
 .device-eye{position:relative;display:block;width:clamp(23px,3.1vw,31px);height:clamp(35px,5.2vw,46px);border:1px solid #322632;border-radius:52% 52% 48% 48%;background:linear-gradient(to bottom,#fffbf2 0 50%,#463847 50% calc(50% + 1px),#f2ece7 calc(50% + 1px));box-shadow:0 2px 3px #4d081c69}
-.device-eye:first-child{transform:translateY(2px) rotate(-23deg)}
-.device-eye:last-child{transform:translateY(-2px) rotate(14deg)}
 .device-eye::after{content:"";position:absolute;inset:15% 23%;border:1px solid #1c3f67;border-radius:50%;background:linear-gradient(160deg,#367cb4,#2c5d91 78%)}
 @media(max-width:520px){.device-heading{flex:0 1 calc(50% - 45px);margin-left:auto;text-align:right}.device-heading h1{font-size:clamp(14px,3.7vw,20px)}}
 @media(max-width:350px){.device-top{gap:10px}.device-face{width:78px}.device-menu-button{width:44px;height:44px}}
