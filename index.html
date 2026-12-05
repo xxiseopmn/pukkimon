@@ -33,7 +33,13 @@
 .device-heading{flex:1}
 .device-heading .brand{color:#fff;font-size:12px;letter-spacing:0}
 .device-heading h1{margin:2px 0 0;font-size:clamp(21px,4vw,30px);line-height:1.2}
-.device-indicator{width:22px;height:22px;flex:none;border-radius:50%;background:#8cf0ff;border:4px solid #2a6385;box-shadow:0 0 0 2px #ffe9ee,0 0 16px #7ee3ff99}
+.device-face{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,21px);width:clamp(80px,14vw,118px);height:56px;flex:none}
+.device-face::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:54%;height:54%;transform:translate(-50%,-54%) rotate(-7deg);border:1px solid #15141c;border-radius:55% 53% 38% 39%;background:linear-gradient(160deg,#2c2832,#171822 75%);box-shadow:0 2px 3px #4d081c70}
+.device-eye{position:relative;display:block;width:clamp(20px,3.1vw,31px);height:clamp(31px,5vw,46px);border:1px solid #452734;border-radius:52% 52% 48% 48%;background:#fff8ee;box-shadow:0 2px 3px #4d081c69}
+.device-eye:first-child{transform:translateY(4px) rotate(-24deg)}
+.device-eye:last-child{transform:translateY(-3px) rotate(16deg)}
+.device-eye::after{content:"";position:absolute;inset:14% 24%;border:1px solid #153e67;border-radius:50%;background:radial-gradient(ellipse at 36% 26%,#a3ebfa 0 9%,transparent 10%),linear-gradient(155deg,#5dc7ed,#1d5088 82%)}
+@media(max-width:350px){.device-top{gap:10px}.device-face{width:74px}.device-menu-button{width:44px;height:44px}}
 #appMenu{position:fixed;inset:0 auto 0 0;margin:0;width:min(320px,88vw);max-width:100%;height:100dvh;max-height:none;border:0;border-right:4px solid var(--device-deep);padding:0;background:#fbfcff;color:var(--device-ink)}
 #appMenu::backdrop{background:#0d1727a8}
 .device-drawer-top{display:flex;align-items:center;justify-content:space-between;padding:max(18px,env(safe-area-inset-top,0px)) 20px 18px;background:var(--device-deep);color:white;font-size:20px}
@@ -138,7 +144,7 @@
 <div class="device-top">
 <button id="menuOpen" class="device-menu-button" type="button" aria-label="메뉴 열기" aria-controls="appMenu"><span></span><span></span><span></span></button>
 <div class="device-heading"><div class="brand">푸끼먼</div><h1 id="appHeading">포켓몬 도감</h1></div>
-<div class="device-indicator" aria-hidden="true"></div>
+<div class="device-face" aria-hidden="true"><span class="device-eye"></span><span class="device-eye"></span></div>
 </div>
 </header>
 <dialog id="appMenu" aria-label="푸끼먼 메뉴">
