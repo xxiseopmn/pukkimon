@@ -238,6 +238,32 @@ function initPartyBuilder(data, root) {
     renderStats();
   }
 
+  const defenseAbilityFactors = {
+    부유: {ground: 0},
+    흙먹기: {ground: 0},
+    타오르는불꽃: {fire: 0},
+    노릇노릇바디: {fire: 0},
+    저수: {water: 0},
+    마중물: {water: 0},
+    건조피부: {water: 0, fire: 1.25},
+    축전: {electric: 0},
+    피뢰침: {electric: 0},
+    전기엔진: {electric: 0},
+    초식: {grass: 0},
+    두꺼운지방: {fire: 0.5, ice: 0.5},
+    내열: {fire: 0.5},
+    수포: {fire: 0.5},
+    정화의소금: {ghost: 0.5},
+    복슬복슬: {fire: 2}
+  };
+  const superEffectiveReducers = new Set(['필터', '하드록', '프리즘아머']);
+
+  function defenseMultiplier(type, ability, base) {
+    if (ability === '불가사의부적' && base <= 1) return 0;
+    if (superEffectiveReducers.has(ability) && base > 1) return base * 0.75;
+    return base * (defenseAbilityFactors[ability]?.[type] ?? 1);
+  }
+
   function renderCoverage() {
     const koToType = new Map(Object.entries(TYPE_NAMES).map(([id,name])=>[name,id]));
     const members = party().slots.flatMap((member,index)=>{
@@ -251,7 +277,7 @@ function initPartyBuilder(data, root) {
         return move?.damaging && id ? [id] : [];
       }));
       return [{
-        label:(index+1)+'번 '+species.name, typedMoves,
+        label:(index+1)+'번 '+species.name, typedMoves, ability:member.ability,
         types:species.types.map(type=>koToType.get(type)).filter(Boolean)
       }];
     });
@@ -277,9 +303,12 @@ function initPartyBuilder(data, root) {
       const cover = [];
       const strong = [];
       for (const member of members) {
-        const multiplier = member.types.reduce((value,def)=>value*typeEffectiveness(type,def),1);
-        if (multiplier>1) weak.push(member.label+(multiplier===4?' (4배)':''));
-        if (multiplier<1) cover.push(member.label+(multiplier===0?' (무효)':''));
+        const base = member.types.reduce((value,def)=>value*typeEffectiveness(type,def),1);
+        const multiplier = defenseMultiplier(type, member.ability, base);
+        const ability = multiplier !== base ? ' · ' + member.ability : '';
+        const result = ' (' + (multiplier === 0 ? '무효' : multiplier + '배') + ability + ')';
+        if (multiplier > 1) weak.push(member.label + (multiplier === 2 && !ability ? '' : result));
+        if (multiplier < 1) cover.push(member.label + result);
         if ([...member.typedMoves].some(move=>typeEffectiveness(move,type)>1)) strong.push(member.label);
       }
       const row = body.insertRow();
@@ -478,6 +507,7 @@ function initPartyBuilder(data, root) {
     slot().ability = event.target.value;
     el('partyAbilityInfo').textContent = lookup.abilities.get(slot().ability) || '';
     save();
+    renderCoverage();
   };
   el('partyNature').onchange = event => {
     slot().nature = event.target.value;
