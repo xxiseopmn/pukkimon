@@ -546,7 +546,7 @@ let spritePack;
 
 function loadSpritePack() {
   if (!spritePack) {
-    spritePack = fetch('./sprites.bin').then(response => {
+    spritePack = fetch('./sprites.bin?v=forms').then(response => {
       if (!response.ok) throw new Error('스프라이트 데이터를 불러올 수 없습니다.');
       return response.arrayBuffer();
     }).then(bytes => {
