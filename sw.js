@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'pukkimon-offline:';
-const cacheName = cachePrefix + 'v13';
+const cacheName = cachePrefix + 'v14';
 const legacyCache = 'pukkimon-offline-v1';
 const indexUrl = new URL('index.html', scope).href;
 const spritePackUrl = new URL('sprites.bin', scope).href;
