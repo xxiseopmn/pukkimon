@@ -30,58 +30,167 @@ function calcTurnOrder(speedA, speedB, priorityA, priorityB, trickRoom) {
   return Math.sign(speedA - speedB) * (trickRoom ? -1 : 1);
 }
 
-function addOutcome(outcomes, damage, probability) {
-  outcomes.set(damage, (outcomes.get(damage) || 0) + probability);
+const CALC_RESIST_BERRIES = new Set([
+  'Chilan', 'Occa', 'Passho', 'Wacan', 'Rindo', 'Yache', 'Chople', 'Kebia', 'Shuca',
+  'Coba', 'Payapa', 'Tanga', 'Charti', 'Kasib', 'Haban', 'Colbur', 'Babiri', 'Roseli'
+].map(name => name + ' Berry'));
+const CALC_PINCH_BERRIES = new Set(['Figy', 'Wiki', 'Mago', 'Aguav', 'Iapapa'].map(name => name + ' Berry'));
+const CALC_LUM_STATUS = {brn:'Rawst Berry', par:'Cheri Berry', psn:'Pecha Berry', tox:'Pecha Berry', slp:'Chesto Berry', frz:'Aspear Berry'};
+
+function calcFraction(hp, divisor) {
+  return Math.max(1, Math.floor(hp / divisor));
 }
 
-// Multi-hit rolls are combined independently. Short numeric arrays from the
-// engine are fixed damage for each hit; the normal single hit has 16 rolls.
-function calcDamageOutcomes(damage) {
-  if (typeof damage === 'number') return new Map([[damage,1]]);
-  if (Array.isArray(damage[0])) {
-    return damage.reduce((totals, hit) => {
-      const next = new Map();
-      for (const [total, probability] of totals) {
-        for (const amount of hit) addOutcome(next, total + amount, probability / hit.length);
-      }
-      return next;
-    }, new Map([[0,1]]));
+function calcGrounded(side, item) {
+  return item === 'Iron Ball' ||
+    (item !== 'Air Balloon' && side.ability !== 'Levitate' && !side.species.types.includes('Flying'));
+}
+
+function calcOrbStatus(side, item, status, field) {
+  if (status || side.ability === 'Klutz' || ['Comatose','Purifying Salt'].includes(side.ability)) return status;
+  if ((field.hasTerrain('Misty') && calcGrounded(side, item)) ||
+      (field.hasWeather('Sun','Harsh Sunshine') && side.ability === 'Leaf Guard')) return status;
+  const types = side.species.types;
+  if (item === 'Flame Orb' && !types.includes('Fire') &&
+      !['Water Veil','Water Bubble','Thermal Exchange'].includes(side.ability)) return 'brn';
+  if (item === 'Toxic Orb' && !types.some(type => ['Poison','Steel'].includes(type)) &&
+      !['Immunity','Pastel Veil'].includes(side.ability)) return 'tox';
+  return status;
+}
+
+// Track HP and the consumed item on each roll so a berry cannot heal twice.
+function calcKO(damageFor, initial, rules, limit = 8) {
+  const {maxHP, defender, attacker, healing, chip, field, removeItem} = rules;
+  const ability = defender.ability;
+  const berryBlocked = ['Unnerve','As One (Glastrier)','As One (Spectrier)'].includes(attacker.ability) ||
+    ability === 'Klutz';
+  const indirectImmune = ability === 'Magic Guard';
+  const recover = (hp, amount) => Math.min(maxHP, hp + amount);
+  const endEffects = new Set();
+
+  function berry(state) {
+    if (state.hp <= 0 || berryBlocked || !state.item?.endsWith(' Berry')) return state;
+    const {item, hp, status} = state;
+    const low = hp <= Math.floor(maxHP / 2);
+    let amount = 0;
+    let cured = false;
+    if (item === 'Sitrus Berry' && low) amount = calcFraction(maxHP, 4);
+    else if (item === 'Oran Berry' && low) amount = 10;
+    else if (CALC_PINCH_BERRIES.has(item) && hp <= Math.floor(maxHP / (ability === 'Gluttony' ? 2 : 4))) {
+      amount = calcFraction(maxHP, 3);
+    } else if (status && (item === 'Lum Berry' || item === CALC_LUM_STATUS[status])) {
+      cured = true;
+    }
+    if (!amount && !cured) return state;
+    endEffects.add(defender.itemLabel);
+    if (ability === 'Ripen') amount *= 2;
+    if (ability === 'Cheek Pouch') amount += calcFraction(maxHP, 3);
+    return {...state, hp:recover(hp,amount), item:'', status:cured ? '' : status, toxic:cured ? 0 : state.toxic};
   }
-  if (!damage.length) return new Map([[0,1]]);
-  if (damage.length < 16) return new Map([[damage.reduce((sum,value) => sum + value,0),1]]);
-  const results = new Map();
-  for (const amount of damage) addOutcome(results, amount, 1 / damage.length);
-  return results;
-}
 
-function calcKO(first, repeated, hp, maxHP, healing = 0, chip = 0, limit = 8) {
-  let survivors = new Map([[hp,1]]);
-  let probability = 0;
+  function endTurn(state) {
+    let {hp, item, status, toxic} = state;
+    if (hp <= 0) return state;
+    const saveHP = amount => { hp = recover(hp,amount); };
+    if (field.hasTerrain('Grassy') && calcGrounded(defender, item)) saveHP(calcFraction(maxHP,16));
+    if (item === 'Leftovers') {
+      saveHP(calcFraction(maxHP,16));
+      endEffects.add(defender.itemLabel);
+    } else if (item === 'Black Sludge') {
+      if (defender.species.types.includes('Poison')) saveHP(calcFraction(maxHP,16));
+      else if (!indirectImmune) hp -= calcFraction(maxHP,8);
+      endEffects.add(defender.itemLabel);
+    }
+    if (hp <= 0) return {...state,hp};
+    if (status === 'psn' || status === 'tox') {
+      if (status === 'tox') toxic = Math.min(15,toxic + 1);
+      if (ability === 'Poison Heal') {
+        saveHP(calcFraction(maxHP,8));
+        endEffects.add('포이즌힐');
+      } else if (!indirectImmune) {
+        hp -= status === 'tox' ? Math.max(1,Math.floor(maxHP * toxic / 16)) : calcFraction(maxHP,8);
+      }
+    } else if (status === 'brn' && !indirectImmune) {
+      hp -= calcFraction(maxHP, ability === 'Heatproof' ? 32 : 16);
+    }
+    if (hp <= 0) return {...state,hp};
+    const checked = berry({hp,item,status,toxic});
+    const nextStatus = calcOrbStatus(defender, checked.item, checked.status, field);
+    if (nextStatus !== checked.status) endEffects.add(defender.itemLabel);
+    return berry({...checked,hp:recover(checked.hp,healing)-chip,status:nextStatus});
+  }
+
+  const key = state => [state.hp,state.item,state.status,state.toxic].join('|');
+  function addState(outcomes, state, probability) {
+    const id = key(state);
+    const existing = outcomes.get(id);
+    if (existing) existing.probability += probability;
+    else outcomes.set(id,{state,probability});
+  }
+
+  let survivors = new Map();
+  addState(survivors,berry(initial),1);
+  let knockedOut = 0;
   let guaranteed = 0;
   const turns = [];
+  let firstResult, followRange;
   for (let turn = 1; turn <= limit; turn++) {
     const next = new Map();
-    const outcomes = turn === 1 ? first : repeated;
-    for (const [startHP, startProbability] of survivors) {
-      for (const [damage, chance] of outcomes) {
-        let remaining = startHP - damage;
-        const branch = startProbability * chance;
-        if (remaining > 0) remaining = Math.min(maxHP, remaining + healing) - chip;
-        if (remaining <= 0) probability += branch;
-        else addOutcome(next, remaining, branch);
+    let minimum = Infinity, maximum = 0;
+    for (const {state,probability} of survivors.values()) {
+      const before = turn > 1 && removeItem ? {...state,item:''} : state;
+      const result = damageFor(before,turn);
+      if (turn === 1) firstResult = result;
+      const raw = result.damage;
+      const [low,high] = result.range();
+      minimum = Math.min(minimum,low);
+      maximum = Math.max(maximum,high);
+      // The engine supplies a roll array per hit for variable multihit moves.
+      const hits = typeof raw === 'number' ? [[raw]] : Array.isArray(raw[0]) ? raw :
+        raw.length > 0 && raw.length < 16 ? raw.map(value => [value]) : [raw.length ? raw : [0]];
+      let rolls = new Map();
+      addState(rolls,before,probability);
+      for (const amounts of hits) {
+        const afterHit = new Map();
+        for (const hit of rolls.values()) {
+          for (const amount of amounts) {
+            const branch = hit.probability / amounts.length;
+            const current = hit.state;
+            let hp = current.hp - amount, item = current.item;
+            if (hp <= 0 && current.hp === maxHP) {
+              if (item === 'Focus Sash' && ability !== 'Klutz') {
+                hp = 1;
+                item = '';
+                endEffects.add('기합의띠');
+              } else if (result.defender.ability === 'Sturdy') {
+                hp = 1;
+                endEffects.add('옹골참');
+              }
+            }
+            if (hp <= 0) {
+              knockedOut += branch;
+              continue;
+            }
+            if (amount > 0 && (item === 'Air Balloon' ||
+                (CALC_RESIST_BERRIES.has(item) && result.rawDesc.defenderItem === item))) item = '';
+            addState(afterHit,berry({...current,hp,item}),branch);
+          }
+        }
+        rolls = afterHit;
+      }
+      for (const hit of rolls.values()) {
+        const after = endTurn(hit.state);
+        if (after.hp <= 0) knockedOut += hit.probability;
+        else addState(next,after,hit.probability);
       }
     }
+    if (turn === 2 && Number.isFinite(minimum)) followRange = [minimum,maximum];
     survivors = next;
     if (!survivors.size && !guaranteed) guaranteed = turn;
-    turns.push({turn, probability:survivors.size ? Math.min(probability,1) : 1, guaranteed:!survivors.size});
+    turns.push({turn,probability:survivors.size ? Math.min(knockedOut,1) : 1});
     if (guaranteed && turn >= 4) break;
   }
-  if (!guaranteed && healing === 0 && chip === 0) {
-    const firstMin = Math.min(...first.keys());
-    const nextMin = Math.min(...repeated.keys());
-    if (nextMin > 0) guaranteed = 1 + Math.max(0, Math.ceil((hp - firstMin) / nextMin));
-  }
-  return {turns, guaranteed};
+  return {turns,guaranteed,firstResult,followRange,endEffects};
 }
 
 function initBattleCalculator(data, root) {
@@ -375,7 +484,7 @@ function initBattleCalculator(data, root) {
         const en = englishSpecies(species,forme.value);
         return {
           species, en, form:forme.value, status:status.value,
-          ability:aliases.abilities[ability.value], abilityOn:active.input.checked,
+          ability:aliases.abilities[ability.value], abilityLabel:ability.value, abilityOn:active.input.checked,
           item:aliases.items[item.value], itemLabel:item.value,
           nature:CALC_NATURES[nature.value] || 'Serious',
           health:numberFrom(health,100), priority:numberFrom(priority,0),
@@ -387,11 +496,11 @@ function initBattleCalculator(data, root) {
     };
   }
 
-  function buildPokemon(side,currentHP,removeItem = false) {
+  function buildPokemon(side,currentHP) {
     const known = gen.species.get(engine.toID(side.en)) || legacy.species.get(engine.toID(side.en));
     return new engine.Pokemon(gen,side.en,{
       nature:side.nature, ability:side.ability || 'No Ability', abilityOn:side.abilityOn,
-      item:removeItem ? undefined : side.item,status:side.status, evs:side.sp, boosts:side.boosts,
+      item:side.item || undefined,status:side.status, evs:side.sp, boosts:side.boosts,
       curHP:currentHP,
       overrides:{
         ...(known || {}), name:side.en, types:side.species.types, baseStats:side.species.stats,
@@ -504,7 +613,7 @@ function initBattleCalculator(data, root) {
     const flags = make('div',{class:'calc-checks'});
     flags.append(critical.node,reflect.node,light.node,veil.node,protect.node,protectFirstOnly.node,helping.node,guard.node,rock.node,removeItem.node);
     const residual = make('div',{class:'calc-fields'});
-    residual.append(label('압정 진입 피해',spike),label('턴 종료 회복 HP (직접 입력)',heal),label('턴 종료 추가 피해 HP (직접 입력)',chip));
+    residual.append(label('압정 진입 피해',spike),label('턴 종료 추가 회복 HP (직접 입력)',heal),label('턴 종료 추가 피해 HP (직접 입력)',chip));
     const swap = button('공격 방향 바꾸기',() => {
       reversed = !reversed;
       firstMoves.value = '';
@@ -536,8 +645,7 @@ function initBattleCalculator(data, root) {
         const maxHP = d.maxHP();
         const startHP = Math.max(1,Math.floor(maxHP*defender.health/100));
         const typeIds = defender.species.types.map(value=>value.toLowerCase());
-        const grounded = !typeIds.includes('flying') && defender.ability !== 'Levitate' && defender.item !== 'Air Balloon' ||
-          defender.item === 'Iron Ball';
+        const grounded = calcGrounded(defender, defender.item);
         const hazardImmune = defender.item === 'Heavy-Duty Boots' || defender.ability === 'Magic Guard';
         const rockMultiplier = typeIds.reduce((value,typeId)=>value*typeEffectiveness('rock',typeId),1);
         const rockDamage = rock.input.checked && !hazardImmune ? Math.max(1,Math.floor(maxHP*rockMultiplier/8)) : 0;
@@ -563,25 +671,28 @@ function initBattleCalculator(data, root) {
             isProtected:protect.input.checked,isFriendGuard:guard.input.checked
           }
         });
-        const firstResult = engine.calculate(gen,buildPokemon(attacker,Math.max(1,Math.floor(a.maxHP()*attacker.health/100))),
-          buildPokemon(defender,hp),move,battleField);
-        const first = calcDamageOutcomes(firstResult.damage);
-        const [low,high] = firstResult.range();
-        const followHP = Math.max(1,hp-Math.max(0,low));
+        const attackerHP = Math.max(1, Math.floor(a.maxHP()*attacker.health/100));
+        const laterStatus = calcOrbStatus(attacker, attacker.item, attacker.status, battleField);
+        const firstAttacker = buildPokemon(attacker,attackerHP);
+        const laterAttacker = buildPokemon({...attacker,status:laterStatus},attackerHP);
         const followField = battleField.clone();
         if (protectFirstOnly.input.checked) followField.defenderSide.isProtected = false;
-        const followResult = engine.calculate(gen,buildPokemon(attacker,Math.max(1,Math.floor(a.maxHP()*attacker.health/100))),
-          buildPokemon(defender,followHP,removeItem.input.checked),follow,followField);
-        const repeated = calcDamageOutcomes(followResult.damage);
-        const canUseHitProtection = !protect.input.checked && hp === maxHP &&
-          (defender.item==='Focus Sash' || defender.ability==='Sturdy') && move.hits === 1 &&
-          !Array.isArray(firstResult.damage?.[0]) &&
-          (defender.item==='Focus Sash' || !['Mold Breaker','Teravolt','Turboblaze'].includes(attacker.ability));
-        const actualFirst = canUseHitProtection ? new Map() : first;
-        if (canUseHitProtection) {
-          for (const [damage,chance] of first) addOutcome(actualFirst,Math.min(damage,hp-1),chance);
+        const calculated = new Map();
+        function damageFor(state,turn) {
+          const opening = turn === 1;
+          const key = JSON.stringify([opening,state.hp,state.item,state.status]);
+          if (!calculated.has(key)) {
+            const target = buildPokemon({...defender,item:state.item,status:state.status},state.hp);
+            calculated.set(key,engine.calculate(gen,opening ? firstAttacker : laterAttacker,
+              target,opening ? move : follow,opening ? battleField : followField));
+          }
+          return calculated.get(key);
         }
-        const ko = calcKO(actualFirst,repeated,hp,maxHP,numberFrom(heal,0),numberFrom(chip,0));
+        const initial = {hp,item:defender.item || '',status:defender.status,toxic:0};
+        const ko = calcKO(damageFor,initial,{maxHP,attacker,defender,field:battleField,
+          healing:numberFrom(heal,0),chip:numberFrom(chip,0),removeItem:removeItem.input.checked});
+        const firstResult = ko.firstResult;
+        const [low,high] = firstResult.range();
         const notice = [];
         if (firstMoves.value !== '@custom') {
           const source = lookupMove(firstMoves.value);
@@ -590,16 +701,22 @@ function initBattleCalculator(data, root) {
         }
         if (defender.itemLabel && !defender.item) notice.push('상대 도구 효과 데이터 없음');
         if (attacker.itemLabel && !attacker.item) notice.push('공격 도구 효과 데이터 없음');
-        if (canUseHitProtection) notice.push('기합의띠 또는 옹골참으로 첫 공격의 기절을 막는 경우를 타수에 반영했습니다.');
+        if (firstResult.rawDesc.attackerAbility === 'Guts') notice.push('근성 발동 · 공격 1.5배, 화상으로 인한 물리 피해 감소 무시');
+        if (firstResult.rawDesc.defenderItem === 'Assault Vest') notice.push('돌격조끼 적용 · 특수방어 1.5배');
+        if (laterStatus !== attacker.status) notice.push(attacker.itemLabel + ' 발동 · 두 번째 공격부터 ' + CALC_STATUS[laterStatus] + ' 적용');
+        if (ko.endEffects.size) notice.push('타수에 반영 · ' + [...ko.endEffects].filter(Boolean).join(', '));
+        for (const side of [attacker,defender]) {
+          if (side.abilityLabel && !side.ability) notice.push(side.abilityLabel + ' 특성은 계산 데이터가 없습니다.');
+        }
         if (!high) notice.push('방어, 타입·특성 무효 또는 변화 기술로 직접 피해 없음');
-        renderResult(results,firstResult,followResult,ko,low,high,hp,maxHP,rockDamage+spikeDamage,notice);
+        renderResult(results,firstResult,ko,low,high,hp,maxHP,rockDamage+spikeDamage,notice);
       } catch (error) {
         console.warn('푸끼먼 대미지 계산',error);
         results.textContent = '이 기술·폼 조합의 계산 데이터가 부족합니다. 다른 기술 또는 직접 입력으로 계산할 수 있습니다.';
       }
     }
 
-    function renderResult(container, first, follow, ko, low, high, hp, maxHP, hazards, messages) {
+    function renderResult(container, first, ko, low, high, hp, maxHP, hazards, messages) {
       const title = make('h3',{}, '대미지 결과');
       const headline = make('strong',{class:'calc-number'},low+'–'+high+' HP');
       const percent = make('p',{},(low/maxHP*100).toFixed(1)+'–'+(high/maxHP*100).toFixed(1)+'% · 상대 현재 HP '+hp+' / '+maxHP+
@@ -610,10 +727,10 @@ function initBattleCalculator(data, root) {
       for (const turn of ko.turns.filter(entry=>entry.turn<=4)) {
         tape.append(make('span',{},turn.turn+'회 내 '+formatPercent(turn.probability)));
       }
-      const followRange = follow.range();
       const firstHits = first.move.hits > 1 ? ' · 첫 기술 '+first.move.hits+'회 명중' : '';
-      const extra = make('p',{class:'party-note'},'이후 공격 기준 '+followRange[0]+'–'+followRange[1]+' HP · '+(statDisplay[first.move.category] || '')+firstHits);
-      const foot = make('p',{class:'party-note'},'명중을 전제로 한 누적 확률입니다. 이후 공격은 표시된 범위를 반복하며, 자동 도구 소모·랭크 변화·회복기는 추적하지 않습니다.');
+      const extra = make('p',{class:'party-note'},(statDisplay[first.move.category] || '')+firstHits);
+      if (ko.followRange) extra.append(' · 두 번째 공격 '+ko.followRange[0]+'–'+ko.followRange[1]+' HP');
+      const foot = make('p',{class:'party-note'},'명중을 전제로 한 누적 확률입니다. 지원하는 회복·상태·소모 효과를 턴별로 계산합니다. 기술로 인한 랭크 변화, 반동, 능동 회복은 별도로 입력하세요.');
       container.replaceChildren(title,headline,percent,summary,tape,extra,foot);
       for (const message of messages) container.append(make('p',{class:'party-note'},message));
     }

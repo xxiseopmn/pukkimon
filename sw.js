@@ -1,9 +1,11 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'pukkimon-offline:';
-const cacheName = cachePrefix + 'v12';
+const cacheName = cachePrefix + 'v13';
 const legacyCache = 'pukkimon-offline-v1';
 const indexUrl = new URL('index.html', scope).href;
+const spritePackUrl = new URL('sprites.bin', scope).href;
 const assets = new Set([
+  spritePackUrl,
   indexUrl,
   new URL('party.js', scope).href,
   new URL('type-chart.js', scope).href,
@@ -16,14 +18,18 @@ const assets = new Set([
 ]);
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([...assets])));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll([...assets].map(url => new Request(url, {cache:'reload'})));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter(key =>
-      key !== cacheName && (key.startsWith(cachePrefix) || key === legacyCache)
+      key !== cacheName && (key.startsWith(cachePrefix) || key === legacyCache || key === 'pukkimon-sprites:v1')
     ).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -42,6 +48,10 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const key = isAppPage ? indexUrl : url.href;
+    if (key === spritePackUrl) {
+      const saved = await cache.match(key);
+      if (saved) return saved;
+    }
     try {
       const response = await fetch(request, {cache:'no-cache'});
       if (!response.ok) return (await cache.match(key)) || response;
